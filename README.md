@@ -14,7 +14,9 @@ python -m pip install Pillow
 python picshop.py photo.jpg --target 0.08,0.10,0.14 --output zoom.gif
 ```
 
-Target is normalized `x,y,width` for the rectangle to zoom into; its height is inferred from the image aspect ratio. Tune these values for your photo. Default is centered.
+Target is normalized `x,y,width` for the upper-left corner and width of the final crop; its height is inferred from the image and output aspect ratios. Default target is centered. The final crop keeps the chosen upper-left corner fixed relative to the marked target, rather than recentering it.
+
+The zoom interpolates the crop position and size evenly over time. For smoother playback, the default is now 96 frames at 25 ms per frame; increase `--frames` for more intermediate frames. GIF playback smoothness also depends on the viewer and the selected output size.
 
 For a nested zoom, crop the image shown on the phone screen into a separate image, then run:
 
@@ -54,11 +56,11 @@ python picshop.py photo.jpg --target 0.08,0.10,0.14 --output zoom.gif
 ## Options
 
 ```text
---target X,Y,W       normalized zoom region (default 0.5,0.5,0.25)
+--target X,Y,W       normalized upper-left and width of zoom region
 --inset PATH          optional nested image, e.g. a crop of a phone screen
 --output PATH         output GIF (default zoom.gif)
---frames N            frames per zoom leg (default 48)
---duration MS         duration per frame (default 35)
+--frames N            frames per zoom leg (default 96)
+--duration MS         duration per frame (default 25)
 --size WIDTHxHEIGHT   output size (default source dimensions)
 ```
 
