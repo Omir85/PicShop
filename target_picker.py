@@ -2,7 +2,7 @@
 """Find normalized zoom coordinates from an original and a marked-up copy.
 
 Usage: python target_picker.py original.jpg marked.jpg
-The marked image should contain one clear, solid-color rectangular outline.
+The marked image should contain one solid, vivid-red rectangular filled area.
 Only the images are read; no image files are written or uploaded.
 """
 import argparse
@@ -16,16 +16,18 @@ except ImportError:
 
 
 def find_rectangle(marked):
-    """Find largest connected saturated-color component and return its bounds."""
+    """Find the largest connected vivid-red filled component and return its bounds."""
     rgb = marked.convert("RGB")
     w, h = rgb.size
     pixels = rgb.load()
     mask = bytearray(w * h)
     for y in range(h):
+        row = y * w
         for x in range(w):
             r, g, b = pixels[x, y]
-            if max(r, g, b) >= 100 and max(r, g, b) - min(r, g, b) >= 65:
-                mask[y * w + x] = 1
+            # Strong red, allowing moderate color variation from image compression.
+            if r >= 150 and r >= g * 1.5 and r >= b * 1.5:
+                mask[row + x] = 1
 
     seen = bytearray(w * h)
     best = None
@@ -49,22 +51,33 @@ def find_rectangle(marked):
                     if mask[nxt] and not seen[nxt]:
                         seen[nxt] = 1
                         queue.append(nxt)
-        if best is None or count > best[0]:
-            best = count, x0, y0, x1, y1
+
+        box_w, box_h = x1 - x0 + 1, y1 - y0 + 1
+        if box_w < 8 or box_h < 8:
+            continue
+        fill_ratio = count / (box_w * box_h)
+        aspect = min(box_w, box_h) / max(box_w, box_h)
+        # A solid filled rectangle should occupy most of its bounding box;
+        # reject thin outlines, scattered red pixels and excessively narrow marks.
+        if fill_ratio < 0.70 or aspect < 0.025:
+            continue
+        candidate = (count, x0, y0, x1, y1)
+        if best is None or candidate[0] > best[0]:
+            best = candidate
 
     if best is None:
-        raise ValueError("No distinct-color mark found in the marked photo.")
+        raise ValueError(
+            "No solid red rectangle found. Mark the target with a filled, vivid-red "
+            "rectangle (not just an outline), and keep the marked photo unchanged in size/orientation."
+        )
     _, x0, y0, x1, y1 = best
-    box_w, box_h = x1 - x0 + 1, y1 - y0 + 1
-    if box_w < 8 or box_h < 8 or min(box_w, box_h) / max(box_w, box_h) < 0.025:
-        raise ValueError("The detected colored mark does not look like a rectangle.")
     return x0, y0, x1 + 1, y1 + 1
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("original", help="original photo")
-    parser.add_argument("marked", help="same photo with a distinct-color rectangular outline")
+    parser.add_argument("original", help="source photo")
+    parser.add_argument("marked", help="same photo with a solid red rectangle over the target")
     args = parser.parse_args()
     try:
         original = ImageOps.exif_transpose(Image.open(args.original))
