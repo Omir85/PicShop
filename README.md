@@ -34,13 +34,13 @@ Run the picker with the original first and marked copy second:
 python target_picker.py original.jpg marked.jpg
 ```
 
-It detects the largest connected red region that is substantially filled and rectangular, then prints normalized `x,y,width` values and a ready-to-copy `--target` argument. For example:
+The picker compares the two images, then finds the largest changed area that is vivid red and substantially filled/rectangular. This means existing red objects that are unchanged in the original are ignored. It prints normalized `x,y,width` values and a ready-to-copy `--target` argument. For example:
 
 ```bash
 python picshop.py original.jpg --target 0.08,0.10,0.14 --output zoom.gif
 ```
 
-The red used for the mark should be vivid and distinct from other red areas in the photo. The height reported by the picker is informational; `picshop.py` calculates the actual zoom height from the output aspect ratio. Processing is local: the tool reads the image files and does not upload or store them.
+Use a solid red mark with strong contrast from the original image. The height reported by the picker is informational; `picshop.py` calculates the actual zoom height from the output aspect ratio. Processing is local: the tool reads the image files and does not upload or store them.
 
 ## Cygwin setup
 
