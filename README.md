@@ -26,7 +26,7 @@ This zooms to the selected region, crossfades to the inset, and zooms through th
 
 ## Determine zoom coordinates from two photos
 
-Create a second copy of the original with a clear rectangular outline around the desired zoom area. Use a distinct saturated color (red, blue, or green), and keep the marked image's dimensions and orientation unchanged. The photos are inputs only and do not need to be placed in the repository.
+Make a copy of the original and cover the desired zoom area with a solid, vivid-red rectangle. Use a filled rectangle, not an outline. Keep the marked image's dimensions and orientation unchanged. The photos are inputs only and must not be placed in the repository.
 
 Run the picker with the original first and marked copy second:
 
@@ -34,13 +34,13 @@ Run the picker with the original first and marked copy second:
 python target_picker.py original.jpg marked.jpg
 ```
 
-It prints normalized `x,y,width` values and a ready-to-copy `--target` argument. For example:
+It detects the largest connected red region that is substantially filled and rectangular, then prints normalized `x,y,width` values and a ready-to-copy `--target` argument. For example:
 
 ```bash
 python picshop.py original.jpg --target 0.08,0.10,0.14 --output zoom.gif
 ```
 
-It detects the largest connected region of distinct saturated color, so use an outline color that is not prominent elsewhere in the photo. The height of the zoom area reported by the picker is informational; `picshop.py` computes the actual zoom height from the output aspect ratio. Processing is local: the tool reads the image files and does not upload or store them.
+The red used for the mark should be vivid and distinct from other red areas in the photo. The height reported by the picker is informational; `picshop.py` calculates the actual zoom height from the output aspect ratio. Processing is local: the tool reads the image files and does not upload or store them.
 
 ## Cygwin setup
 
