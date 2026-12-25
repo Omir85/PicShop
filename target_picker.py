@@ -3,30 +3,37 @@
 
 Usage: python target_picker.py original.jpg marked.jpg
 The marked image should contain one solid, vivid-red rectangular filled area.
-Only the images are read; no image files are written or uploaded.
+The detector compares both images, so unchanged red objects in the original
+are ignored. Only the input images are read; no files are written or uploaded.
 """
 import argparse
 import sys
 from collections import deque
 
 try:
-    from PIL import Image, ImageOps
+    from PIL import Image, ImageChops, ImageOps
 except ImportError:
     sys.exit("Pillow is required. Install it with: python -m pip install Pillow")
 
 
-def find_rectangle(marked):
-    """Find the largest connected vivid-red filled component and return its bounds."""
-    rgb = marked.convert("RGB")
-    w, h = rgb.size
-    pixels = rgb.load()
+def find_rectangle(original, marked):
+    """Find the largest solid-red component among pixels changed from original."""
+    original = original.convert("RGB")
+    marked = marked.convert("RGB")
+    w, h = marked.size
+    before, after = original.load(), marked.load()
     mask = bytearray(w * h)
+
+    # Require both a meaningful image difference and vivid red in the marked copy.
+    # Difference thresholds tolerate JPEG recompression noise outside the annotation.
     for y in range(h):
         row = y * w
         for x in range(w):
-            r, g, b = pixels[x, y]
-            # Strong red, allowing moderate color variation from image compression.
-            if r >= 150 and r >= g * 1.5 and r >= b * 1.5:
+            r, g, b = after[x, y]
+            if r < 150 or r < g * 1.5 or r < b * 1.5:
+                continue
+            old = before[x, y]
+            if max(abs(r - old[0]), abs(g - old[1]), abs(b - old[2])) >= 45:
                 mask[row + x] = 1
 
     seen = bytearray(w * h)
@@ -57,8 +64,6 @@ def find_rectangle(marked):
             continue
         fill_ratio = count / (box_w * box_h)
         aspect = min(box_w, box_h) / max(box_w, box_h)
-        # A solid filled rectangle should occupy most of its bounding box;
-        # reject thin outlines, scattered red pixels and excessively narrow marks.
         if fill_ratio < 0.70 or aspect < 0.025:
             continue
         candidate = (count, x0, y0, x1, y1)
@@ -67,8 +72,8 @@ def find_rectangle(marked):
 
     if best is None:
         raise ValueError(
-            "No solid red rectangle found. Mark the target with a filled, vivid-red "
-            "rectangle (not just an outline), and keep the marked photo unchanged in size/orientation."
+            "No changed solid red rectangle found. Compare an original and marked copy "
+            "with identical dimensions/orientation, and use a filled vivid-red rectangle."
         )
     _, x0, y0, x1, y1 = best
     return x0, y0, x1 + 1, y1 + 1
@@ -77,14 +82,14 @@ def find_rectangle(marked):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", help="source photo")
-    parser.add_argument("marked", help="same photo with a solid red rectangle over the target")
+    parser.add_argument("marked", help="same photo with a solid red rectangle over target")
     args = parser.parse_args()
     try:
         original = ImageOps.exif_transpose(Image.open(args.original))
         marked = ImageOps.exif_transpose(Image.open(args.marked))
         if original.size != marked.size:
             parser.error(f"Image dimensions differ: original={original.size}, marked={marked.size}. Keep dimensions and orientation unchanged.")
-        x0, y0, x1, y1 = find_rectangle(marked)
+        x0, y0, x1, y1 = find_rectangle(original, marked)
         iw, ih = original.size
         x, y = x0 / iw, y0 / ih
         width, height = (x1 - x0) / iw, (y1 - y0) / ih
