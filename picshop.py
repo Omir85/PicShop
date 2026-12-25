@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create a zoom-in GIF with an optional nested-image transition."""
+"""Create a smooth, corner-anchored looping zoom with an optional inset."""
 import argparse
 import math
 import sys
@@ -31,22 +31,42 @@ def size_arg(value):
         raise argparse.ArgumentTypeError("expected WIDTHxHEIGHT, at least 16x16") from exc
 
 
+def target_crop(image, target, output_size):
+    """Return the final crop, preserving target's top-left as the crop's top-left."""
+    out_w, out_h = output_size
+    x, y, width = target
+    height = width * out_w / out_h * image.height / image.width
+    # Fit the requested aspect ratio entirely within the source image; do not
+    # recenter the selection, since that would move its marked upper-left corner.
+    width = min(width, 1 - x, (1 - y) * out_h / out_w * image.width / image.height)
+    height = width * out_w / out_h * image.height / image.width
+    if width <= 0 or height <= 0:
+        raise ValueError("The target's top-left coordinate must be inside the image")
+    left, top = x * image.width, y * image.height
+    right, bottom = left + width * image.width, top + height * image.height
+    return (left, top, right, bottom)
+
+
 def zoom_frame(image, target, output_size, progress):
-    ow, oh = output_size
-    x, y, w = target
-    h = w / (ow / oh)
-    if h > 1:
-        h, w = 1.0, ow / oh / image.width * image.height
-    cx, cy = x + w / 2, y + h / 2
-    w, h = min(w, 1.0), min(h, 1.0)
-    cx = min(max(cx, w / 2), 1 - w / 2)
-    cy = min(max(cy, h / 2), 1 - h / 2)
-    t = progress * progress * (3 - 2 * progress)
-    scale = math.exp(math.log(1 / w) * t)
-    cw, ch = image.width / scale, image.height / scale
-    left = min(max(cx * image.width - cw / 2, 0), image.width - cw)
-    top = min(max(cy * image.height - ch / 2, 0), image.height - ch)
-    box = (int(left), int(top), max(int(left) + 1, int(left + cw)), max(int(top) + 1, int(top + ch)))
+    """Pan/zoom with the crop's upper-left moving linearly toward the target."""
+    iw, ih = image.size
+    out_w, out_h = output_size
+    final_left, final_top, final_right, final_bottom = target_crop(image, target, output_size)
+    final_w, final_h = final_right - final_left, final_bottom - final_top
+    # Linear in remaining distance: each frame advances the same fraction of
+    # the remaining top-left displacement, while scale interpolates smoothly.
+    t = min(1.0, max(0.0, progress))
+    crop_w = iw + (final_w - iw) * t
+    crop_h = ih + (final_h - ih) * t
+    left = final_left * t
+    top = final_top * t
+    # Pillow permits out-of-bounds crops (black padding); clamp only against
+    # floating point edge noise, not to recenter the requested target.
+    right = min(iw, max(left + 1, left + crop_w))
+    bottom = min(ih, max(top + 1, top + crop_h))
+    box = (int(round(left)), int(round(top)), int(round(right)), int(round(bottom)))
+    box = (max(0, min(box[0], iw - 1)), max(0, min(box[1], ih - 1)),
+           max(1, min(box[2], iw)), max(1, min(box[3], ih)))
     return image.crop(box).resize(output_size, Image.Resampling.LANCZOS)
 
 
@@ -56,8 +76,8 @@ def main():
     p.add_argument("--target", type=target_arg, default=(0.5, 0.5, 0.25), metavar="X,Y,W")
     p.add_argument("--inset", help="optional nested image, such as a phone-screen crop")
     p.add_argument("--output", default="zoom.gif")
-    p.add_argument("--frames", type=int, default=48)
-    p.add_argument("--duration", type=int, default=35, help="milliseconds per frame")
+    p.add_argument("--frames", type=int, default=96, help="frames per zoom leg (default 96)")
+    p.add_argument("--duration", type=int, default=25, help="milliseconds per frame (default 25)")
     p.add_argument("--size", type=size_arg, help="output dimensions, e.g. 480x640")
     a = p.parse_args()
     if a.frames < 2 or a.duration < 10:
