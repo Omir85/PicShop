@@ -32,42 +32,28 @@ def size_arg(value):
 
 
 def target_crop(image, target, output_size):
-    """Return the final crop, preserving target's top-left as the crop's top-left."""
+    """Return a target-aspect crop whose top-left is exactly the marked point."""
     out_w, out_h = output_size
     x, y, width = target
-    height = width * out_w / out_h * image.height / image.width
-    # Fit the requested aspect ratio entirely within the source image; do not
-    # recenter the selection, since that would move its marked upper-left corner.
-    width = min(width, 1 - x, (1 - y) * out_h / out_w * image.width / image.height)
+    width = min(width, 1.0 - x, (1.0 - y) * out_h / out_w * image.width / image.height)
     height = width * out_w / out_h * image.height / image.width
     if width <= 0 or height <= 0:
         raise ValueError("The target's top-left coordinate must be inside the image")
-    left, top = x * image.width, y * image.height
-    right, bottom = left + width * image.width, top + height * image.height
-    return (left, top, right, bottom)
+    return x * image.width, y * image.height, width * image.width, height * image.height
 
 
 def zoom_frame(image, target, output_size, progress):
-    """Pan/zoom with the crop's upper-left moving linearly toward the target."""
+    """Crop interpolation has constant per-frame movement/scale and subpixel accuracy."""
     iw, ih = image.size
     out_w, out_h = output_size
-    final_left, final_top, final_right, final_bottom = target_crop(image, target, output_size)
-    final_w, final_h = final_right - final_left, final_bottom - final_top
-    # Linear in remaining distance: each frame advances the same fraction of
-    # the remaining top-left displacement, while scale interpolates smoothly.
+    fx, fy, fw, fh = target_crop(image, target, output_size)
     t = min(1.0, max(0.0, progress))
-    crop_w = iw + (final_w - iw) * t
-    crop_h = ih + (final_h - ih) * t
-    left = final_left * t
-    top = final_top * t
-    # Pillow permits out-of-bounds crops (black padding); clamp only against
-    # floating point edge noise, not to recenter the requested target.
-    right = min(iw, max(left + 1, left + crop_w))
-    bottom = min(ih, max(top + 1, top + crop_h))
-    box = (int(round(left)), int(round(top)), int(round(right)), int(round(bottom)))
-    box = (max(0, min(box[0], iw - 1)), max(0, min(box[1], ih - 1)),
-           max(1, min(box[2], iw)), max(1, min(box[3], ih)))
-    return image.crop(box).resize(output_size, Image.Resampling.LANCZOS)
+    cw, ch = iw + (fw - iw) * t, ih + (fh - ih) * t
+    left, top = fx * t, fy * t
+    # Pillow's floating-point crop and resize avoid staircase motion from
+    # rounding crop coordinates to integers on every frame.
+    crop = image.crop((left, top, left + cw, top + ch))
+    return crop.resize(output_size, Image.Resampling.LANCZOS)
 
 
 def main():
