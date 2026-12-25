@@ -7,19 +7,19 @@ A lightweight Python command-line tool to create a zoom-in animation from a phot
 - Python 3.9+
 - Pillow (`pip install Pillow`)
 
-## Quick start (Windows)
+## Quick start
 
-```powershell
-py -m pip install Pillow
-py picshop.py photo.jpg --target 0.08,0.10,0.14 --output zoom.gif
+```bash
+python3 -m pip install Pillow
+python3 picshop.py photo.jpg --target 0.08,0.10,0.14 --output zoom.gif
 ```
 
 Target is normalized `x,y,width` for the rectangle to zoom into; its height is inferred from the image aspect ratio. Tune these values for your photo. Default is centered.
 
 For a nested zoom, crop the image shown on the phone screen into a separate image, then run:
 
-```powershell
-py picshop.py photo.jpg --target 0.08,0.10,0.14 --inset phone-screen.jpg --output zoom.gif
+```bash
+python3 picshop.py photo.jpg --target 0.08,0.10,0.14 --inset phone-screen.jpg --output zoom.gif
 ```
 
 This zooms to the selected region, crossfades to the inset, and zooms through the inset. Without `--inset`, it zooms into the target and loops back to the beginning.
@@ -30,25 +30,19 @@ Create a second copy of the original with a clear rectangular outline around the
 
 Run the picker with the original first and marked copy second:
 
-```powershell
-py target_picker.py original.jpg marked.jpg
-```
-
-It prints normalized `x,y,width` values and a ready-to-copy `--target` argument. For example:
-
-```powershell
-py picshop.py original.jpg --target 0.08,0.10,0.14 --output zoom.gif
-```
-
-Cygwin:
-
 ```bash
 python3 target_picker.py original.jpg marked.jpg
 ```
 
+It prints normalized `x,y,width` values and a ready-to-copy `--target` argument. For example:
+
+```bash
+python3 picshop.py original.jpg --target 0.08,0.10,0.14 --output zoom.gif
+```
+
 It detects the largest connected region of distinct saturated color, so use an outline color that is not prominent elsewhere in the photo. The height of the zoom area reported by the picker is informational; `picshop.py` computes the actual zoom height from the output aspect ratio. Processing is local: the tool reads the image files and does not upload or store them.
 
-## Cygwin
+## Cygwin setup
 
 Install Python and pip for Cygwin, then:
 
