@@ -10,8 +10,8 @@ A lightweight Python command-line tool to create a zoom-in animation from a phot
 ## Quick start
 
 ```bash
-python3 -m pip install Pillow
-python3 picshop.py photo.jpg --target 0.08,0.10,0.14 --output zoom.gif
+python -m pip install Pillow
+python picshop.py photo.jpg --target 0.08,0.10,0.14 --output zoom.gif
 ```
 
 Target is normalized `x,y,width` for the rectangle to zoom into; its height is inferred from the image aspect ratio. Tune these values for your photo. Default is centered.
@@ -19,7 +19,7 @@ Target is normalized `x,y,width` for the rectangle to zoom into; its height is i
 For a nested zoom, crop the image shown on the phone screen into a separate image, then run:
 
 ```bash
-python3 picshop.py photo.jpg --target 0.08,0.10,0.14 --inset phone-screen.jpg --output zoom.gif
+python picshop.py photo.jpg --target 0.08,0.10,0.14 --inset phone-screen.jpg --output zoom.gif
 ```
 
 This zooms to the selected region, crossfades to the inset, and zooms through the inset. Without `--inset`, it zooms into the target and loops back to the beginning.
@@ -31,13 +31,13 @@ Create a second copy of the original with a clear rectangular outline around the
 Run the picker with the original first and marked copy second:
 
 ```bash
-python3 target_picker.py original.jpg marked.jpg
+python target_picker.py original.jpg marked.jpg
 ```
 
 It prints normalized `x,y,width` values and a ready-to-copy `--target` argument. For example:
 
 ```bash
-python3 picshop.py original.jpg --target 0.08,0.10,0.14 --output zoom.gif
+python picshop.py original.jpg --target 0.08,0.10,0.14 --output zoom.gif
 ```
 
 It detects the largest connected region of distinct saturated color, so use an outline color that is not prominent elsewhere in the photo. The height of the zoom area reported by the picker is informational; `picshop.py` computes the actual zoom height from the output aspect ratio. Processing is local: the tool reads the image files and does not upload or store them.
@@ -47,8 +47,8 @@ It detects the largest connected region of distinct saturated color, so use an o
 Install Python and pip for Cygwin, then:
 
 ```bash
-python3 -m pip install Pillow
-python3 picshop.py photo.jpg --target 0.08,0.10,0.14 --output zoom.gif
+python -m pip install Pillow
+python picshop.py photo.jpg --target 0.08,0.10,0.14 --output zoom.gif
 ```
 
 ## Options
