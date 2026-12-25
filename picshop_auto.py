@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Detect a filled red target in a marked photo and generate its zoom GIF.
+"""Detect a filled red target and generate a zoom GIF.
 
 Usage: python picshop_auto.py original.jpg marked.jpg [options]
 """
@@ -13,51 +13,55 @@ except ImportError:
     sys.exit("Pillow is required. Install it with: python -m pip install Pillow")
 
 from target_picker import find_rectangle
-from picshop import main as _unused  # Keep the generator as a separate module.
-
-
-def parse_size(value):
-    try:
-        width, height = map(int, value.lower().split("x"))
-        if width < 16 or height < 16:
-            raise ValueError
-        return width, height
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError("expected WIDTHxHEIGHT, at least 16x16") from exc
+from picshop import size_arg, zoom_frame
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", help="source photo, without the red rectangle")
-    parser.add_argument("marked", help="same photo with a filled red target rectangle")
+    parser.add_argument("marked", help="same photo with a filled vivid-red target rectangle")
     parser.add_argument("--frames", type=int, default=48, help="frames per zoom leg (default: 48)")
     parser.add_argument("--colors", type=int, choices=range(2, 257), default=64,
                         help="GIF palette size (default: 64)")
-    parser.add_argument("--size", type=parse_size,
-                        help="output dimensions (default: 480x640 for portrait, 640x480 for landscape)")
+    parser.add_argument("--size", type=size_arg, metavar="WIDTHxHEIGHT",
+                        help="output dimensions (default: 480x640 portrait, 640x480 landscape)")
     parser.add_argument("--duration", type=int, default=25, help="milliseconds per frame (default: 25)")
     parser.add_argument("--output", help="output GIF (default: <original-stem>-zoom.gif)")
     args = parser.parse_args()
-    if args.frames < 2 or args.duration < 10:
-        parser.error("--frames must be >= 2 and --duration >= 10")
+    if args.frames < 2:
+        parser.error("--frames must be at least 2")
+    if args.duration < 10:
+        parser.error("--duration must be at least 10")
 
     try:
-        original = ImageOps.exif_transpose(Image.open(args.original)).convert("RGB")
-        marked = ImageOps.exif_transpose(Image.open(args.marked)).convert("RGB")
+        with Image.open(args.original) as image:
+            original = ImageOps.exif_transpose(image).convert("RGB")
+        with Image.open(args.marked) as image:
+            marked = ImageOps.exif_transpose(image).convert("RGB")
         if original.size != marked.size:
-            parser.error(f"Image dimensions differ: original={original.size}, marked={marked.size}; keep dimensions and orientation unchanged.")
+            raise ValueError(
+                f"Image dimensions differ: original={original.size}, marked={marked.size}; "
+                "the images must have identical dimensions and orientation."
+            )
         x0, y0, x1, y1 = find_rectangle(original, marked)
-        image_width, image_height = original.size
-        target = (x0 / image_width, y0 / image_height, (x1 - x0) / image_width)
-        output_size = args.size or ((480, 640) if image_height >= image_width else (640, 480))
+        iw, ih = original.size
+        target = (x0 / iw, y0 / ih, (x1 - x0) / iw)
+        output_size = args.size or ((480, 640) if ih >= iw else (640, 480))
         output = args.output or f"{Path(args.original).stem}-zoom.gif"
 
-        # Reuse the generator's public CLI rather than duplicating its GIF logic.
-        from picshop import generate_gif
-        generate_gif(args.original, target, output, output_size, args.frames, args.duration,
-                     args.colors)
+        frames = [zoom_frame(original, target, output_size, i / (args.frames - 1))
+                  for i in range(args.frames)]
+        palette = frames[0].quantize(colors=args.colors, method=Image.Quantize.MEDIANCUT,
+                                    dither=Image.Dither.NONE)
+        indexed = [frame.quantize(palette=palette, dither=Image.Dither.NONE) for frame in frames]
+        Path(output).parent.mkdir(parents=True, exist_ok=True)
+        indexed[0].save(output, save_all=True, append_images=indexed[1:], duration=args.duration,
+                        loop=0, optimize=True, disposal=1)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
+
+    print(f"Detected target: {target[0]:.6f},{target[1]:.6f},{target[2]:.6f}")
+    print(f"Created {output}: {len(frames)} frames, {output_size[0]}x{output_size[1]}, up to {args.colors} colors")
 
 
 if __name__ == "__main__":
