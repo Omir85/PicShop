@@ -43,13 +43,13 @@ def target_crop(image, target, output_size):
 
 
 def zoom_frame(image, target, output_size, progress):
-    """Interpolate crop with an ease-in-out curve and subpixel accuracy."""
+    """Interpolate crop linearly for constant-speed movement and scale."""
     iw, ih = image.size
     out_w, out_h = output_size
     fx, fy, fw, fh = target_crop(image, target, output_size)
     t = min(1.0, max(0.0, progress))
-    # Smoothstep starts and ends at zero speed, removing the abrupt loop seam.
-    t = t * t * (3.0 - 2.0 * t)
+    # Linear interpolation keeps crop position and dimensions changing at a
+    # constant rate from the first frame to the last.
     cw, ch = iw + (fw - iw) * t, ih + (fh - ih) * t
     left, top = fx * t, fy * t
     crop = image.crop((left, top, left + cw, top + ch))
