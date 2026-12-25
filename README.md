@@ -24,6 +24,30 @@ py picshop.py photo.jpg --target 0.08,0.10,0.14 --inset phone-screen.jpg --outpu
 
 This zooms to the selected region, crossfades to the inset, and zooms through the inset. Without `--inset`, it zooms into the target and loops back to the beginning.
 
+## Determine zoom coordinates from two photos
+
+Create a second copy of the original with a clear rectangular outline around the desired zoom area. Use a distinct saturated color (red, blue, or green), and keep the marked image's dimensions and orientation unchanged. The photos are inputs only and do not need to be placed in the repository.
+
+Run the picker with the original first and marked copy second:
+
+```powershell
+py target_picker.py original.jpg marked.jpg
+```
+
+It prints normalized `x,y,width` values and a ready-to-copy `--target` argument. For example:
+
+```powershell
+py picshop.py original.jpg --target 0.08,0.10,0.14 --output zoom.gif
+```
+
+Cygwin:
+
+```bash
+python3 target_picker.py original.jpg marked.jpg
+```
+
+It detects the largest connected region of distinct saturated color, so use an outline color that is not prominent elsewhere in the photo. The height of the zoom area reported by the picker is informational; `picshop.py` computes the actual zoom height from the output aspect ratio. Processing is local: the tool reads the image files and does not upload or store them.
+
 ## Cygwin
 
 Install Python and pip for Cygwin, then:
