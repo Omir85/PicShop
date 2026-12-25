@@ -50,8 +50,6 @@ def zoom_frame(image, target, output_size, progress):
     t = min(1.0, max(0.0, progress))
     cw, ch = iw + (fw - iw) * t, ih + (fh - ih) * t
     left, top = fx * t, fy * t
-    # Pillow's floating-point crop and resize avoid staircase motion from
-    # rounding crop coordinates to integers on every frame.
     crop = image.crop((left, top, left + cw, top + ch))
     return crop.resize(output_size, Image.Resampling.LANCZOS)
 
@@ -65,6 +63,8 @@ def main():
     p.add_argument("--frames", type=int, default=96, help="frames per zoom leg (default 96)")
     p.add_argument("--duration", type=int, default=25, help="milliseconds per frame (default 25)")
     p.add_argument("--size", type=size_arg, help="output dimensions, e.g. 480x640")
+    p.add_argument("--colors", type=int, choices=range(2, 257), default=96,
+                   help="GIF palette size (default 96; fewer colors make smaller files)")
     a = p.parse_args()
     if a.frames < 2 or a.duration < 10:
         p.error("--frames must be >= 2 and --duration >= 10")
@@ -82,14 +82,15 @@ def main():
             frames.extend(Image.blend(boundary, inset, i / fade) for i in range(1, fade + 1))
             frames.extend(zoom_frame(inset, (0.5, 0.5, 0.22), out_size, i / (a.frames - 1)) for i in range(1, a.frames))
             frames.extend(Image.blend(boundary, inset, i / fade) for i in range(fade - 1, -1, -1))
-        palette = frames[0].convert("P", palette=Image.Palette.ADAPTIVE, colors=256)
+        # A shared, compact palette avoids a separate color table for every frame.
+        palette = frames[0].quantize(colors=a.colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
         indexed = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
         Path(a.output).parent.mkdir(parents=True, exist_ok=True)
         indexed[0].save(a.output, save_all=True, append_images=indexed[1:], duration=a.duration,
-                        loop=0, optimize=True, disposal=2)
+                        loop=0, optimize=True, disposal=1)
     except (OSError, ValueError) as exc:
         p.error(str(exc))
-    print(f"Created {a.output}: {len(frames)} frames, {out_size[0]}x{out_size[1]}")
+    print(f"Created {a.output}: {len(frames)} frames, {out_size[0]}x{out_size[1]}, up to {a.colors} colors")
 
 
 if __name__ == "__main__":
